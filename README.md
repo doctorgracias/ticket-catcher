@@ -1,88 +1,57 @@
-# 📊 Система прогнозирования текучести кадров (HR Attrition Prediction)
+# Automatic Categorization of User Support Requests
 
-Проект посвящен разработке системы анализа и прогнозирования риска увольнения сотрудников на основе открытого HR-датасета с использованием моделей машинного и глубокого обучения (нейронные сети).
+Курсовая работа: «Разработка программной системы для автоматической категоризации обращений пользователей в службу поддержки».
+Система относит англоязычные обращения (`subject` + `body`) к категориям (`queue`).
 
-## 🎯 Цели проекта
-1. Провести разведочный анализ данных (EDA) и выявить ключевые факторы, влияющие на увольнение.
-2. Подготовить данные и обучить модели (Logistic Regression, Random Forest, Neural Network).
-3. Оценить качество моделей с помощью метрик (Precision, Recall, F1, ROC-AUC).
-4. Разработать демонстрационное веб-приложение (Streamlit) для визуализации прогнозов и HR-аналитики.
+## Dataset
+Файл `data/raw/support_tickets.csv` (в архив не входит, положите его сами). Колонки: `subject`, `body`, `queue`, `language`.
+Используются только строки с `language == "en"`. Целевая переменная — `queue`.
+Предобработка: объединение subject+body, очистка текста, удаление пропусков и дубликатов, анализ распределения классов,
+отбрасывание классов реже 10 примеров, стратифицированное разбиение 70/15/15 (`random_state=42`).
+TF-IDF и SVD обучаются только на train (без утечки данных). Дисбаланс классов: `class_weight="balanced"` и взвешенный `CrossEntropyLoss`.
 
-## 📁 Используемый датасет
-* **Название:** IBM HR Analytics Employee Attrition & Performance
-* **Источник:** Kaggle
-* **Описание:** Датасет содержит 1470 записей о сотрудниках с 35 признаками (возраст, зарплата, стаж, переработки и т.д.). Целевая переменная — `Attrition` (уволился/остался). Данные обезличены.
+## Algorithms
+| Модель | Признаки |
+|---|---|
+| Logistic Regression | TF-IDF |
+| Random Forest | TF-IDF |
+| Neural Network (PyTorch, 2 скрытых слоя, ReLU, Dropout) | TF-IDF -> TruncatedSVD (300) -> StandardScaler |
 
-## 🗺 План работ (Roadmap)
-- [x] Настройка репозитория и окружения
-- [x] Этап 1: Разведочный анализ данных (EDA)
-- [x] Этап 2: Подготовка данных (Preprocessing)
-- [x] Этап 3: Разработка архитектуры нейросети
-- [x] Этап 4: Обучение базовых моделей и нейросети
-- [x] Этап 5: Оценка качества и анализ ошибок
-- [x] Этап 6: Разработка демо-приложения (Streamlit)
-- [x] Этап 7: Написание итогового отчета
+Нейросеть: CrossEntropyLoss, Adam, мини-батчи, Early Stopping по validation loss (тест в обучении не участвует).
+Лучшая модель выбирается по macro F1 на валидации; метрики на тесте считаются для итогового сравнения.
 
-## 🛠 Стек технологий
-* **Язык:** Python 3.10+
-* **Анализ данных:** Pandas, NumPy
-* **Визуализация:** Matplotlib, Seaborn
-* **Машинное обучение:** Scikit-learn, PyTorch
-* **Веб-интерфейс:** Streamlit
-
-## 📂 Структура проекта
-```text
-hr-attrition-project/
-├── data/
-│   ├── raw/               # Исходные данные (датасет)
-│   └── processed/         # Подготовленные данные
-├── notebooks/
-│   ├── 01_eda.ipynb       # Разведочный анализ данных
-│   ├── 02_preprocessing.ipynb # Подготовка данных
-│   └── 03_modeling.ipynb  # Обучение и оценка моделей
-├── src/
-│   ├── data_preprocessing.py # Скрипты обработки данных
-│   ├── model.py           # Архитектура нейронной сети
-│   ├── train.py           # Скрипт обучения
-│   └── evaluate.py        # Скрипт оценки
-├── app/
-│   └── streamlit_app.py   # Демо-приложение
-├── models/                # Сохраненные веса моделей (.pth, .pkl)
-├── requirements.txt       # Зависимости проекта
-└── README.md
+## Structure
 ```
-## 👥 Команда проекта
+app/streamlit_app.py        веб-приложение
+src/data_preprocessing.py   загрузка, очистка, разбиение, TF-IDF, SVD
+src/model.py                PyTorch-сеть и функции инференса
+src/train.py                обучение нейросети (Early Stopping)
+src/baseline_models.py      обучение и сравнение 3 моделей -> reports/model_comparison.csv
+src/evaluate.py             оценка на тесте, отчёты и графики
+data/raw, data/processed    исходные и обработанные данные, TF-IDF/SVD/LabelEncoder
+models/                     обученные модели, метаданные, best_model.json
+reports/, reports/figures/  CSV-отчёты и графики
+```
 
-| 👤 Участник | 🎓 Группа |
-| :--- | :---: |
-| **Рудь Владислав** | ИИ-26 |
-| **Заруцкий Владислав** | ИИ-26 |
-| **Згера Егор** | ИИ-26 |
-| **Максимчук Елизавета** | ИИ-25 |
-
-## 🎯 Результаты проекта
-* Обучена нейронная сеть (PyTorch) для бинарной классификации.
-* Точность (Accuracy): **86.73%**
-* ROC-AUC: **77.30%**
-* Разработано интерактивное веб-приложение (Streamlit) для индивидуального и массового прогноза.
-* Порог отсечения установлен на уровне **20%** (для максимизации Recall и минимизации пропущенных увольнений — бизнес-требование HR).
-
-  ## 🚀 Как запустить проект
-
-Выполните следующие шаги в терминале вашей IDE (PyCharm, VS Code) или командной строке:
-```bash
-1. Клонируйте репозиторий:
-git clone https://github.com/RRorrii/hr-attrition-project.git
-cd hr-attrition-project
-
-2. Установите необходимые зависимости:
+## Installation
+```
+python -m venv .venv
+.venv\Scripts\activate
 pip install -r requirements.txt
+```
 
-3. Запустите скрипт подготовки данных (создаст обработанные CSV и скалер в папке data/processed):
+## Run (из корня проекта)
+```
 python src/data_preprocessing.py
-
-4. Обучите нейронную сеть (модель сохранится в папку models):
-python src/train.py
-
-5. Запустите демонстрационное веб-приложение:
+python src/baseline_models.py
+python src/evaluate.py
 streamlit run app/streamlit_app.py
+```
+`python src/train.py` обучает только нейросеть отдельно (baseline_models.py уже вызывает обучение сети).
+
+## Results
+Таблица `reports/model_comparison.csv`, отчёты `reports/classification_report_*.txt`,
+графики в `reports/figures/` (confusion matrix, model_comparison.png, f1_comparison.png, nn_training_curve.png).
+
+## Legacy
+Файлы HR-проекта (`models/attrition_model.pth`, `notebooks/01_eda.ipynb`, PDF-отчёт) больше не используются; их можно удалить вручную.

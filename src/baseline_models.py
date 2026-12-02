@@ -1,95 +1,104 @@
-import pandas as pd
-import numpy as np
-import os
+"""Обучение и сравнение трёх моделей: Logistic Regression, Random Forest, Neural Network.
+
+Запуск из корня проекта:  python src/baseline_models.py
+Лучшая модель выбирается по macro F1 на ВАЛИДАЦИОННОЙ выборке.
+Метрики на тесте считаются один раз для итогового сравнения.
+"""
+import json
 import time
-from sklearn.linear_model import LogisticRegression
+
+import joblib
+import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, roc_auc_score
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score
 
-# Настройка путей
-script_dir = os.path.dirname(os.path.abspath(__file__))
-project_root = os.path.dirname(script_dir)
-processed_dir = os.path.join(project_root, 'data', 'processed')
+from data_preprocessing import MODELS_DIR, RANDOM_STATE, REPORTS_DIR, ensure_dirs, load_processed
+from model import BEST_MODEL_PATH, load_nn_model, nn_predict_proba
+from train import train_model
 
 
-def evaluate_model(model_name, model, X_train, y_train, X_test, y_test):
-    # Замер времени обучения
-    start_train = time.time()
-    model.fit(X_train, y_train)
-    train_time = time.time() - start_train
-
-    # Замер времени инференса (предсказания)
-    start_pred = time.time()
-    y_pred = model.predict(X_test)
-    y_pred_proba = model.predict_proba(X_test)[:, 1]
-    pred_time = time.time() - start_pred
-
-    # Расчет метрик
-    metrics = {
-        "Модель": model_name,
-        "Accuracy": accuracy_score(y_test, y_pred),
-        "Precision": precision_score(y_test, y_pred),
-        "Recall": recall_score(y_test, y_pred),
-        "F1-Score": f1_score(y_test, y_pred),
-        "ROC-AUC": roc_auc_score(y_test, y_pred_proba),
-        "Время обуч. (сек)": train_time,
-        "Время инференса (сек)": pred_time
+def compute_metrics(y_true, y_pred) -> dict:
+    return {
+        "accuracy": accuracy_score(y_true, y_pred),
+        "precision_macro": precision_score(y_true, y_pred, average="macro", zero_division=0),
+        "recall_macro": recall_score(y_true, y_pred, average="macro", zero_division=0),
+        "f1_macro": f1_score(y_true, y_pred, average="macro", zero_division=0),
+        "f1_weighted": f1_score(y_true, y_pred, average="weighted", zero_division=0),
     }
-    return metrics
 
 
 def main():
-    print("1. Загрузка данных...")
-    X_train = pd.read_csv(os.path.join(processed_dir, 'X_train.csv'))
-    y_train = pd.read_csv(os.path.join(processed_dir, 'y_train.csv')).values.ravel()
-    X_test = pd.read_csv(os.path.join(processed_dir, 'X_test.csv'))
-    y_test = pd.read_csv(os.path.join(processed_dir, 'y_test.csv')).values.ravel()
-
+    ensure_dirs()
+    tfidf, svd_feats, labels, le = load_processed()
+    n_classes = len(le.classes_)
     results = []
 
-    # 2. Логистическая регрессия (Baseline)
-    print("2. Обучение Логистической регрессии (Baseline)...")
-    lr_model = LogisticRegression(max_iter=1000, random_state=42)
-    results.append(evaluate_model("Logistic Regression", lr_model, X_train, y_train, X_test, y_test))
+    # ---------- Logistic Regression (TF-IDF) ----------
+    print("Training Logistic Regression...")
+    lr = LogisticRegression(max_iter=1000, class_weight="balanced", random_state=RANDOM_STATE)
+    t0 = time.perf_counter()
+    lr.fit(tfidf["train"], labels["train"])
+    train_time = time.perf_counter() - t0
+    joblib.dump(lr, MODELS_DIR / "logistic_regression.joblib")
+    results.append(("Logistic Regression", lr, tfidf, train_time))
 
-    # 3. Случайный лес (Классическая модель для табличных данных)
-    print("3. Обучение Random Forest...")
-    rf_model = RandomForestClassifier(n_estimators=100, random_state=42)
-    results.append(evaluate_model("Random Forest", rf_model, X_train, y_train, X_test, y_test))
+    # ---------- Random Forest (TF-IDF) ----------
+    print("Training Random Forest...")
+    rf = RandomForestClassifier(n_estimators=200, class_weight="balanced", n_jobs=-1,
+                                random_state=RANDOM_STATE)
+    t0 = time.perf_counter()
+    rf.fit(tfidf["train"], labels["train"])
+    train_time = time.perf_counter() - t0
+    joblib.dump(rf, MODELS_DIR / "random_forest.joblib", compress=3)
+    results.append(("Random Forest", rf, tfidf, train_time))
 
-    # 4. Вывод сравнения
-    print("\n" + "=" * 80)
-    print("СРАВНЕНИЕ МОДЕЛЕЙ (включая нашу Нейросеть)")
-    print("=" * 80)
+    # ---------- Neural Network (TF-IDF -> SVD) ----------
+    print("Training Neural Network...")
+    train_time = train_model(svd_feats["train"], labels["train"],
+                             svd_feats["val"], labels["val"], num_classes=n_classes, verbose=False)
+    nn_model = load_nn_model()
+    results.append(("Neural Network", nn_model, svd_feats, train_time))
 
-    # Добавляем данные нашей нейросети из предыдущего этапа
-    nn_results = {
-        "Модель": "Neural Network (PyTorch)",
-        "Accuracy": 0.8673,
-        "Precision": 0.6538,
-        "Recall": 0.3617,
-        "F1-Score": 0.4658,
-        "ROC-AUC": 0.7730,
-        "Время обуч. (сек)": "~2.5 (с Early Stop)",
-        "Время инференса (сек)": "<0.01"
+    # ---------- Метрики ----------
+    rows = []
+    for name, mdl, feats, train_time in results:
+        if name == "Neural Network":
+            predict = lambda X, m=mdl: nn_predict_proba(m, X).argmax(axis=1)
+        else:
+            predict = mdl.predict
+
+        val_metrics = compute_metrics(labels["val"], predict(feats["val"]))
+
+        t0 = time.perf_counter()
+        y_pred = predict(feats["test"])
+        inference_time = time.perf_counter() - t0
+        m = compute_metrics(labels["test"], y_pred)
+
+        rows.append({
+            "model": name, **m,
+            "val_f1_macro": val_metrics["f1_macro"],
+            "train_time_sec": train_time,
+            "inference_time_sec": inference_time,
+            "inference_ms_per_sample": inference_time / len(labels["test"]) * 1000,
+        })
+        print(f"{name}: test F1 macro = {m['f1_macro']:.4f}, accuracy = {m['accuracy']:.4f}")
+
+    comp = pd.DataFrame(rows)
+    comp.round(4).to_csv(REPORTS_DIR / "model_comparison.csv", index=False, encoding="utf-8")
+
+    best = comp.sort_values("val_f1_macro", ascending=False).iloc[0]
+    info = {
+        "best_model": best["model"],
+        "selection_criterion": "macro F1 on validation set",
+        "val_f1_macro": float(best["val_f1_macro"]),
+        "classes": list(le.classes_),
     }
-    results.append(nn_results)
+    BEST_MODEL_PATH.write_text(json.dumps(info, indent=2), encoding="utf-8")
 
-    df_results = pd.DataFrame(results)
-
-    # Красивый вывод таблицы
-    pd.set_option('display.max_columns', None)
-    pd.set_option('display.width', 1000)
-    print(df_results.to_string(index=False))
-    print("=" * 80)
-
-    # 5. Анализ влияния признаков (Интерпретация)
-    print("\nТОП-10 САМЫХ ВАЖНЫХ ПРИЗНАКОВ (по версии Random Forest):")
-    importances = rf_model.feature_importances_
-    indices = np.argsort(importances)[::-1]
-
-    for i in range(10):
-        print(f"{i + 1}. {X_train.columns[indices[i]]}: {importances[indices[i]]:.4f}")
+    print("\n" + comp.round(4).to_string(index=False))
+    print(f"\nBest model (by validation macro F1): {best['model']}")
+    print(f"Saved: {REPORTS_DIR / 'model_comparison.csv'}")
 
 
 if __name__ == "__main__":
