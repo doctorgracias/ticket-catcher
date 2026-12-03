@@ -1,0 +1,6 @@
+﻿,Logistic Regression,Random Forest,Neural Network
+Macro F1,0.417,0.538,0.297
+Accuracy,0.437,0.543,0.312
+Macro Precision / Recall,0.392 / 0.481,0.609 / 0.502,0.295 / 0.395
+Weighted F1,0.440,0.543,0.315
+"Время обучения / инференса, с",1.1 / 0.002,4.1 / 0.095,5.5 / 0.005

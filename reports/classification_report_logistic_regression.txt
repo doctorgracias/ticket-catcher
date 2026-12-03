@@ -1,0 +1,16 @@
+                                 precision    recall  f1-score   support
+
+           Billing and Payments       0.72      0.76      0.74       195
+               Customer Service       0.35      0.32      0.33       279
+                General Inquiry       0.21      0.48      0.29        25
+                Human Resources       0.41      0.52      0.46        31
+                     IT Support       0.39      0.43      0.41       209
+                Product Support       0.45      0.35      0.39       335
+          Returns and Exchanges       0.28      0.46      0.35        87
+            Sales and Pre-Sales       0.19      0.42      0.26        50
+Service Outages and Maintenance       0.37      0.68      0.48        66
+              Technical Support       0.56      0.40      0.46       512
+
+                       accuracy                           0.44      1789
+                      macro avg       0.39      0.48      0.42      1789
+                   weighted avg       0.46      0.44      0.44      1789

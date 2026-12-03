@@ -1,0 +1,4 @@
+model,accuracy,precision_macro,recall_macro,f1_macro,f1_weighted
+Logistic Regression,0.4366,0.3921,0.4811,0.4175,0.4402
+Random Forest,0.5433,0.6085,0.5019,0.5383,0.543
+Neural Network,0.3119,0.2954,0.3947,0.2975,0.3149

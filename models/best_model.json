@@ -1,0 +1,17 @@
+{
+  "best_model": "Random Forest",
+  "selection_criterion": "macro F1 on validation set",
+  "val_f1_macro": 0.5317498517569134,
+  "classes": [
+    "Billing and Payments",
+    "Customer Service",
+    "General Inquiry",
+    "Human Resources",
+    "IT Support",
+    "Product Support",
+    "Returns and Exchanges",
+    "Sales and Pre-Sales",
+    "Service Outages and Maintenance",
+    "Technical Support"
+  ]
+}

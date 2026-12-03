@@ -1,0 +1,12 @@
+{
+  "input_dim": 300,
+  "num_classes": 10,
+  "hidden1": 256,
+  "hidden2": 128,
+  "dropout": 0.3,
+  "best_epoch": 3,
+  "best_val_loss": 1.8103419542312622,
+  "epochs_run": 11,
+  "batch_size": 64,
+  "learning_rate": 0.001
+}

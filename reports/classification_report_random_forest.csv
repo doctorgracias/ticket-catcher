@@ -1,0 +1,14 @@
+,precision,recall,f1-score,support
+Billing and Payments,0.7606,0.7333,0.7467,195.0
+Customer Service,0.3708,0.509,0.429,279.0
+General Inquiry,0.7857,0.44,0.5641,25.0
+Human Resources,0.7143,0.4839,0.5769,31.0
+IT Support,0.6471,0.4211,0.5101,209.0
+Product Support,0.5355,0.4507,0.4895,335.0
+Returns and Exchanges,0.6667,0.3448,0.4545,87.0
+Sales and Pre-Sales,0.4634,0.38,0.4176,50.0
+Service Outages and Maintenance,0.597,0.6061,0.6015,66.0
+Technical Support,0.5441,0.6504,0.5925,512.0
+accuracy,0.5433,0.5433,0.5433,0.5433
+macro avg,0.6085,0.5019,0.5383,1789.0
+weighted avg,0.5631,0.5433,0.543,1789.0
